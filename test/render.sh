@@ -24,10 +24,17 @@ env -i PATH="$PATH" \
 
 kubeconform -strict -summary "$out/standalone.yaml" "$out/hub.yaml"
 
-# The seeded global configuration is valid JSON and carries the Agents' Hub
-# account, escaped.
-seed=$(awk '$1 == "global.json:" { print $2 }' "$out/hub.yaml" | base64 -d)
-printf '%s' "$seed" | jq -e '.type == "global" and .hub_key == "ci-key" and .hub_private_key == "ci/private+key\\\"="' >/dev/null
-seed=$(awk '$1 == "global.json:" { print $2 }' "$out/standalone.yaml" | base64 -d)
-printf '%s' "$seed" | jq -e '.type == "global" and (has("hub_key") | not)' >/dev/null
+# Factory gets the Agents' Hub account (by default its own) as
+# FACTORY_AGENTS_HUB_*, unchanged; without Hub variables there is none.
+value() { # file name
+    awk -v name="$2:" '$1 == name { print $2 }' "$1" | base64 -d
+}
+[ "$(value "$out/hub.yaml" FACTORY_AGENTS_HUB_URI)" = "https://hub.invalid" ]
+[ "$(value "$out/hub.yaml" FACTORY_AGENTS_HUB_KEY)" = "ci-key" ]
+[ "$(value "$out/hub.yaml" FACTORY_AGENTS_HUB_PRIVATE_KEY)" = 'ci/private+key\"=' ]
+[ -z "$(value "$out/standalone.yaml" FACTORY_AGENTS_HUB_KEY)" ]
+if grep -q 'factory-seed\|FACTORY_CONFIG_SEED_DIR' "$out/hub.yaml"; then
+    echo "the manifest still seeds the global configuration" >&2
+    exit 1
+fi
 echo "render ok"

@@ -83,10 +83,10 @@ variable wins).
 | `FACTORY_HUB_CONTROL` | `true` | `false`: Hub shows the box read-only and sends it no commands. |
 | `FACTORY_NAME` | the device name | Name in Hub. |
 | `FACTORY_KEY` | the device UUID | Factory's identity in Hub. Do not change it on a running box: Factory would no longer recognise its Agents. |
-| `AGENTS_HUB_URI`, `AGENTS_HUB_KEY`, `AGENTS_HUB_PRIVATE_KEY` | the `FACTORY_HUB_*` values | Hub account the Agents report to, see below. |
+| `AGENTS_HUB_URI`, `AGENTS_HUB_KEY`, `AGENTS_HUB_PRIVATE_KEY` | the `FACTORY_HUB_*` values | Hub account the Agents report to, filled in while they have none (Factory v2.11.0+), see below. |
 | `FACTORY_LOGIN_PASSWORD` | random per device | Password of the Factory UI. |
 | `FACTORY_LOGIN_USERNAME` | `root` | User name of the Factory UI. |
-| `FACTORY_IMAGE` | `ghcr.io/uug-ai/factory:v2.10.0` | Factory image. |
+| `FACTORY_IMAGE` | `ghcr.io/uug-ai/factory:v2.11.0` | Factory image. |
 | `FACTORY_AGENT_IMAGE` | `kerberos/agent:v3.16.1` | Image for new Agents. |
 | `FACTORY_AGENT_MEMORY_LIMIT` | `256Mi` | Memory limit of each new Agent. |
 | `FACTORY_AGENT_MEMORY_REQUEST` | `32Mi` | Memory reserved for each new Agent on the node. Without it Kubernetes reserves the whole limit, and a 1 GB board fits only a few Agents. Needs Factory v2.10.0 or later. |
@@ -97,15 +97,24 @@ variable wins).
 ### The Agents' Hub account
 
 Factory's own key pair is only for Factory itself. Agents report to Hub with
-the keys in Factory's global Agent configuration. On first boot, the box
-seeds that configuration with the `AGENTS_HUB_*` values, which default to
-Factory's own keys. New Agents then report to the same account without
-any setup.
+the keys in Factory's global Agent configuration. The box passes the
+`AGENTS_HUB_*` values (by default Factory's own keys) to Factory, which
+writes them into that configuration at every start **while it has no Hub
+key pair yet**. New Agents then report to the same account without any
+setup.
 
-The seed is used once: when Factory starts without a stored global
-configuration. After that, change the Agents' Hub keys in Hub (the Factory's
-Settings tab) or in the Factory UI (Settings). Changing the variables does
-not change them.
+- **The keys are optional.** Without them Factory runs on its own, without
+  Hub.
+- **Keys that arrive later still count.** A box gets its device variables
+  from balenaCloud once it is online, after the preloaded release has
+  already started. When they arrive, balena restarts the container, and
+  Factory fills in the Agents' Hub account on that start.
+- **A configured account is never overwritten.** Once the Agents have a Hub
+  key pair, change it in Hub (the Factory's Settings tab) or in the Factory
+  UI (Settings); changing the variables does not change it.
+
+Agents read the global configuration when they start: Agents that already
+ran without Hub pick it up on their next restart.
 
 ## The Factory UI
 
@@ -173,5 +182,6 @@ bash test/smoke.sh "$(docker build -q k3s)"           # k3s + Factory in Docker
 
 CI (`.github/workflows/check.yml`) runs shellcheck and the render test. It
 also builds the image, starts it as balena does (privileged, host network)
-on amd64 and arm64, and checks that Factory comes up, answers on port 80 and
-seeds the Agents' Hub keys.
+on amd64 and arm64: a first boot without Hub keys (Factory comes up and
+answers on port 80), then the keys arriving later (Factory fills in the
+Agents' Hub account, and the login password stays).
