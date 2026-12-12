@@ -83,6 +83,7 @@ variable wins).
 | `FACTORY_IMAGE` | `ghcr.io/uug-ai/factory:v2.8.0` | Factory image. |
 | `FACTORY_AGENT_IMAGE` | `kerberos/agent:v3.16.1` | Image for new Agents. |
 | `FACTORY_AGENT_MEMORY_LIMIT` | `256Mi` | Memory limit of each new Agent. |
+| `FACTORY_AGENT_MEMORY_REQUEST` | `32Mi` | Memory reserved for each new Agent on the node. Without it Kubernetes reserves the whole limit, and a 1 GB board fits only a few Agents. Needs a Factory release with `KERBEROS_AGENT_MEMORY_REQUEST`. |
 | `K3S_ROLE` | `server` | `agent` on extra devices that join a box, see below. |
 | `K3S_URL`, `K3S_TOKEN` | | For extra devices, see below. |
 | `EXTRA_K3S_ARGS` | | Extra `k3s` arguments. |
@@ -146,7 +147,9 @@ The box stays the only server. If it goes down, so does the cluster.
 - **balenaOS uses cgroup v1.** k3s is pinned to v1.36, whose kubelet still
   accepts it with `--kubelet-arg=fail-cgroupv1=false`. Check this before
   moving to a newer k3s.
-- **Traefik is off:** Factory's Service takes port 80 through k3s ServiceLB.
+- **Slimmed k3s:** Traefik, local-path storage, the Helm controller and the
+  network policy controller are off. Factory's Service takes port 80 through
+  ServiceLB instead of Traefik, and nothing uses persistent volumes.
 - **ONVIF discovery** (multicast) does not cross the pod network, so Factory
   cannot find cameras that way. Add cameras by their RTSP address.
 - **Device types:** Generic x86-64, Generic AArch64 and Raspberry Pi 4

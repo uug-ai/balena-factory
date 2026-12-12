@@ -55,8 +55,15 @@ if [ "$K3S_ROLE" = server ]; then
     mv "$manifests/balena-factory.yaml.tmp" "$manifests/balena-factory.yaml"
     echo "Factory manifest written to $manifests/balena-factory.yaml"
 
-    # Factory's Service takes port 80 through ServiceLB, so Traefik is off.
-    server_args="--disable=traefik"
+    # Only what Factory and its Agents use, to leave memory for Agents on
+    # small boards:
+    # - Traefik: Factory's Service takes port 80 through ServiceLB instead.
+    # - local-storage: nothing uses persistent volumes.
+    # - Helm controller: nothing is installed as a HelmChart.
+    # - network policy controller: there are no NetworkPolicies.
+    # Kept: CoreDNS, ServiceLB (port 80) and metrics-server (the Factory UI
+    # shows the Agents' CPU and memory).
+    server_args="--disable=traefik --disable=local-storage --disable-helm-controller --disable-network-policy"
 fi
 
 # balenaOS runs cgroup v1. Kubernetes 1.35+ kubelets refuse cgroup v1 by default.
