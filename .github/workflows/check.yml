@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck k3s/entrypoint.sh k3s/factory/render.sh test/render.sh test/smoke.sh
+        run: shellcheck k3s/entrypoint.sh k3s/factory/render.sh test/render.sh test/smoke.sh scripts/provision-box.sh
       - name: Install kubeconform
         run: |
           curl -fsSL -o "$RUNNER_TEMP/kubeconform.tgz" \
