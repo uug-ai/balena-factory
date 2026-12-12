@@ -1,0 +1,44 @@
+name: Deploy to balena
+
+# Every merge to main becomes a release of the balena fleet; its devices
+# update to it. The Check workflow already ran on the pull request.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, in merge order.
+concurrency:
+  group: balena-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    env:
+      # The fleet, as <organization>/<fleet>. Override with the repository
+      # variable BALENA_FLEET.
+      FLEET: ${{ vars.BALENA_FLEET || 'uug_ai/factory' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for the balena token
+        id: token
+        env:
+          BALENA_TOKEN: ${{ secrets.BALENA_TOKEN }}
+        run: |
+          if [ -z "$BALENA_TOKEN" ]; then
+            echo "::warning::No BALENA_TOKEN secret: nothing is deployed. Add a balenaCloud API key as the repository secret BALENA_TOKEN."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build and release on balenaCloud
+        if: steps.token.outputs.present == 'true'
+        uses: balena-io/deploy-to-balena-action@v2.3.1
+        with:
+          balena_token: ${{ secrets.BALENA_TOKEN }}
+          fleet: ${{ env.FLEET }}

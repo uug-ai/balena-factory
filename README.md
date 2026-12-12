@@ -41,7 +41,13 @@ balenaOS
    `FACTORY_HUB_KEY` and `FACTORY_HUB_PRIVATE_KEY`. A user key pair places
    the Factory in the owner's default project; a project key pair places it
    in that project.
-3. **Push a release:** `balena push <fleet>` from this folder.
+3. **Release:** every merge to `main` builds a release of the fleet
+   `uug_ai/factory` (`.github/workflows/deploy.yml`), and the fleet's
+   devices update to it. It needs a balenaCloud API key as the repository
+   secret `BALENA_TOKEN`; another fleet goes in the repository variable
+   `BALENA_FLEET`. Run the workflow by hand (Actions → Deploy to balena →
+   Run workflow) to release without a merge, or push from a clone with
+   `balena push <fleet>`.
 4. **Make the image:** download balenaOS for the fleet, preload the release
    so the box does not need to download it on site, and flash it:
 
