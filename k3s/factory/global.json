@@ -1,0 +1,48 @@
+{
+	"type": "global",
+	"timezone": "Africa/Ceuta",
+	"capture": {
+		"id": "",
+		"ipcamera": {
+			"rtsp": "",
+			"sub_rtsp": "",
+			"fps": ""
+		},
+		"continuous": "false",
+		"postrecording": 0,
+		"prerecording": 0,
+		"maxlengthrecording": 0,
+		"transcodingwebrtc": "false",
+		"transcodingresolution": 0,
+		"forwardwebrtc": "false"
+	},
+	"region": {
+		"rectangle": {
+			"x1": 0,
+			"y1": 0,
+			"x2": 0,
+			"y2": 0
+		},
+		"polygon": null
+	},
+	"cloud": "kstorage",
+	"s3": {
+		"proxy": "false",
+		"proxyuri": "http://proxy.kerberos.io",
+		"region": "eu-west-1"
+	},
+	"kstorage": {
+		"max_retries": 10,
+		"timeout": 120
+	},
+	"kstorage_secondary": {},
+	"mqtturi": "tcp://mqtt.kerberos.io:1883",
+	"stunuri": "stun:turn-fra1.kerberos.io:3478",
+	"turnuri": "turn:turn-fra1.kerberos.io:3478",
+	"turn_username": "username1",
+	"turn_password": "password1",
+	"encryption": {
+		"enabled": "false",
+		"recordings": "false"
+	}
+}

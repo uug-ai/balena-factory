@@ -1,0 +1,12 @@
+name: balena-factory
+type: sw.application
+description: >-
+  k3s with Factory preinstalled: a box that connects to its Hub account on
+  first boot and runs Agents for the cameras on its network.
+data:
+  defaultDeviceType: genericx86-64-ext
+  supportedDeviceTypes:
+    - genericx86-64-ext
+    - generic-aarch64
+    - raspberrypi4-64
+version: 0.1.0

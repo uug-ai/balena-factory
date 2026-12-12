@@ -1,3 +1,166 @@
 # balena-factory
 
-k3s with Factory preinstalled, as a balena fleet.
+A balena fleet that turns a small computer into a Factory box. The box runs
+[k3s](https://docs.k3s.io/), and k3s installs Factory. On first boot Factory
+connects to the Hub account in the fleet's variables. You flash the box, ship
+it, and the customer plugs it into their camera network. It then appears on
+the Factories page in Hub, where you add Agents for the cameras.
+
+Based on [balena-io-experimental/balena-k3s](https://github.com/balena-io-experimental/balena-k3s)
+(Apache-2.0).
+
+## How it works
+
+```
+balenaOS
+└── k3s container (privileged, host network)
+    ├── entrypoint.sh: writes the Factory manifest from the device variables
+    │   into /var/lib/rancher/k3s/server/manifests/, then starts k3s
+    └── k3s applies it: namespace factory
+        ├── Factory (ghcr.io/uug-ai/factory), reports to Hub, takes commands over MQTT
+        └── the Agents Factory creates, one per camera
+```
+
+- The manifest is written again on every start of the container. When you
+  change a device or fleet variable, balena restarts the container, k3s
+  applies the new manifest, and the Factory pod restarts with the new
+  values.
+- Factory stores its settings in Kubernetes Secrets
+  (`FACTORY_CONFIGURATION=secret`) in the `k3s-data` volume, so they survive
+  restarts and updates.
+- Factory's identity in Hub (`FACTORY_KEY`) is the balena device UUID. It
+  stays the same for the life of the device. A reflashed box that registers
+  as a new device shows up in Hub as a new Factory.
+
+## Ship a box
+
+1. **Create a fleet per Hub account.** Every box in the fleet reports to the
+   same account. To ship boxes for several accounts, use one fleet each, or
+   set the Hub variables per device instead of per fleet.
+2. **Set the fleet variables** (below): at least `FACTORY_HUB_URI`,
+   `FACTORY_HUB_KEY` and `FACTORY_HUB_PRIVATE_KEY`. A user key pair places
+   the Factory in the owner's default project; a project key pair places it
+   in that project.
+3. **Push a release:** `balena push <fleet>` from this folder.
+4. **Make the image:** download balenaOS for the fleet, preload the release
+   so the box does not need to download it on site, and flash it:
+
+   ```bash
+   balena os download <device-type> -o box.img --version default
+   balena os configure box.img --fleet <fleet> --config-network ethernet
+   balena preload box.img --fleet <fleet> --commit current
+   balena local flash box.img   # or Etcher
+   ```
+
+5. **Ship it.** On site the box needs a DHCP address on the camera network
+   and outbound internet access: balenaCloud, Hub (HTTPS) and the MQTT broker
+   (TCP 1883).
+
+Within a few minutes of power-on the box shows up on the Factories page in
+Hub, named after the balena device. Add Agents there, or in the Factory UI.
+
+> Hub needs hub-api v1.11.122 or later, with the Factories feature switched
+> on (`FEATURE_FACTORIES_ENABLED`), to accept Factory heartbeats and show the
+> Factories page.
+
+## Variables
+
+Set these in the balena dashboard, on the fleet or on a single device (a device
+variable wins).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FACTORY_HUB_URI` | | Hub API URL Factory reports to, e.g. `https://api.cloud.kerberos.io`. |
+| `FACTORY_HUB_KEY`, `FACTORY_HUB_PRIVATE_KEY` | | Factory's Hub key pair. Without all three Hub variables Factory works on its own, without Hub. |
+| `FACTORY_MQTT_URI` | `tcp://mqtt.kerberos.io:1883` | Broker for commands from Hub (edit, restart, logs). |
+| `FACTORY_MQTT_USERNAME`, `FACTORY_MQTT_PASSWORD` | | Broker credentials, if it needs them. |
+| `FACTORY_HUB_CONTROL` | `true` | `false`: Hub shows the box read-only and sends it no commands. |
+| `FACTORY_NAME` | the device name | Name in Hub. |
+| `FACTORY_KEY` | the device UUID | Factory's identity in Hub. Do not change it on a running box: Factory would no longer recognise its Agents. |
+| `AGENTS_HUB_URI`, `AGENTS_HUB_KEY`, `AGENTS_HUB_PRIVATE_KEY` | the `FACTORY_HUB_*` values | Hub account the Agents report to, see below. |
+| `FACTORY_LOGIN_PASSWORD` | random per device | Password of the Factory UI. |
+| `FACTORY_LOGIN_USERNAME` | `root` | User name of the Factory UI. |
+| `FACTORY_IMAGE` | `ghcr.io/uug-ai/factory:v2.8.0` | Factory image. |
+| `FACTORY_AGENT_IMAGE` | `kerberos/agent:v3.16.1` | Image for new Agents. |
+| `FACTORY_AGENT_MEMORY_LIMIT` | `256Mi` | Memory limit of each new Agent. |
+| `K3S_ROLE` | `server` | `agent` on extra devices that join a box, see below. |
+| `K3S_URL`, `K3S_TOKEN` | | For extra devices, see below. |
+| `EXTRA_K3S_ARGS` | | Extra `k3s` arguments. |
+
+### The Agents' Hub account
+
+Factory's own key pair is only for Factory itself. Agents report to Hub with
+the keys in Factory's global Agent configuration. On first boot, the box
+seeds that configuration with the `AGENTS_HUB_*` values, which default to
+Factory's own keys. New Agents then report to the same account without
+any setup.
+
+The seed is used once: when Factory starts without a stored global
+configuration. After that, change the Agents' Hub keys in Hub (the Factory's
+Settings tab) or in the Factory UI (Settings). Changing the variables does
+not change them.
+
+## The Factory UI
+
+Factory listens on port 80 of the box: `http://<box-address>/`. To reach it
+from anywhere, turn on the device's **Public device URL** in balena.
+
+Log in as `root` with the device's password. If `FACTORY_LOGIN_PASSWORD` is
+not set, each box generates its own. To read it, open a terminal on the host
+OS in the balena dashboard (or `balena device ssh <uuid>`) and run:
+
+```bash
+balena-engine exec $(balena-engine ps -qf name=k3s_) cat /var/lib/rancher/k3s/balena-factory/login-password
+```
+
+## kubectl
+
+For troubleshooting on the box, from a host OS terminal:
+
+```bash
+balena-engine exec -it $(balena-engine ps -qf name=k3s_) sh
+kubectl -n factory get pods
+kubectl -n factory logs deploy/factory
+```
+
+To use `kubectl` from your workstation, copy the kubeconfig as the
+[balena-k3s README](https://github.com/balena-io-experimental/balena-k3s#connect-from-your-workstation)
+describes. It has cluster-admin rights: treat it like a password.
+
+## More than one device per site
+
+A box can take more cameras with extra devices: Factory spreads the Agents
+over all nodes.
+
+1. Give the box a fixed address (a DHCP reservation).
+2. Set `K3S_TOKEN` on the box to a long random secret (`openssl rand -hex 32`)
+   before the extra devices join. Without it, the box generates its own
+   token.
+3. On each extra device set `K3S_ROLE=agent`, `K3S_URL=https://<box-address>:6443`
+   and the same `K3S_TOKEN`.
+
+The box stays the only server. If it goes down, so does the cluster.
+
+## Limits
+
+- **balenaOS uses cgroup v1.** k3s is pinned to v1.36, whose kubelet still
+  accepts it with `--kubelet-arg=fail-cgroupv1=false`. Check this before
+  moving to a newer k3s.
+- **Traefik is off:** Factory's Service takes port 80 through k3s ServiceLB.
+- **ONVIF discovery** (multicast) does not cross the pod network, so Factory
+  cannot find cameras that way. Add cameras by their RTSP address.
+- **Device types:** Generic x86-64, Generic AArch64 and Raspberry Pi 4
+  (64-bit). The Factory and Agent images are amd64 and arm64 only.
+
+## Development
+
+```bash
+FACTORY_LOGIN_PASSWORD=dev sh k3s/factory/render.sh   # print the manifest
+sh test/render.sh                                     # needs kubeconform and jq
+bash test/smoke.sh "$(docker build -q k3s)"           # k3s + Factory in Docker
+```
+
+CI (`.github/workflows/check.yml`) runs shellcheck and the render test. It
+also builds the image, starts it as balena does (privileged, host network)
+on amd64 and arm64, and checks that Factory comes up, answers on port 80 and
+seeds the Agents' Hub keys.
