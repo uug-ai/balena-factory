@@ -1,9 +1,10 @@
 # balena-factory
 
 A balena fleet that turns a small computer into a Factory box. The box runs
-[k3s](https://docs.k3s.io/), and k3s installs Factory. On first boot Factory
-connects to the Hub account in the fleet's variables. You flash the box, ship
-it, and the customer plugs it into their camera network. It then appears on
+[k3s](https://docs.k3s.io/), and k3s installs Factory. Once the box is
+online, Factory connects to the Hub account in its device variables. You make
+the box's image with `scripts/provision-box.sh`, flash it, ship it, and the
+customer plugs it into their camera network. It then appears on
 the Factories page in Hub, where you add Agents for the cameras.
 
 Based on [balena-io-experimental/balena-k3s](https://github.com/balena-io-experimental/balena-k3s)
@@ -34,36 +35,55 @@ balenaOS
 
 ## Ship a box
 
-1. **Create a fleet per Hub account.** Every box in the fleet reports to the
-   same account. To ship boxes for several accounts, use one fleet each, or
-   set the Hub variables per device instead of per fleet.
-2. **Set the fleet variables** (below): at least `FACTORY_HUB_URI`,
-   `FACTORY_HUB_KEY` and `FACTORY_HUB_PRIVATE_KEY`. A user key pair places
-   the Factory in the owner's default project; a project key pair places it
-   in that project.
-3. **Release:** every merge to `main` builds a release of the fleet
-   `uug_ai/factory` (`.github/workflows/deploy.yml`), and the fleet's
-   devices update to it. It needs a balenaCloud API key as the repository
-   secret `BALENA_TOKEN`; another fleet goes in the repository variable
-   `BALENA_FLEET`. Run the workflow by hand (Actions → Deploy to balena →
-   Run workflow) to release without a merge, or push from a clone with
-   `balena push <fleet>`.
-4. **Make the image:** download balenaOS for the fleet, preload the release
-   so the box does not need to download it on site, and flash it:
+Make every box with `scripts/provision-box.sh` rather than "Add device" in
+the balena dashboard. One command per box registers the device, sets its Hub
+keys and name as device variables, and writes an image with the release
+preloaded, so the box needs no download on site and connects to its Hub
+account by itself.
 
-   ```bash
-   balena os download <device-type> -o box.img --version default
-   balena os configure box.img --fleet <fleet> --config-network ethernet
-   balena preload box.img --fleet <fleet> --commit current
-   balena local flash box.img   # or Etcher
-   ```
+A box added in the dashboard ends up the same, just with more manual steps:
+once you set its Hub keys as device variables, Factory connects and fills in
+its Agents' Hub account on the restart that follows (see "The Agents' Hub
+account"). The keys are optional either way.
 
-5. **Ship it.** On site the box needs a DHCP address on the camera network
-   and outbound internet access: balenaCloud, Hub (HTTPS) and the MQTT broker
-   (TCP 1883).
+**Once, for the fleet** (`uug_ai/factory`):
 
-Within a few minutes of power-on the box shows up on the Factories page in
-Hub, named after the balena device. Add Agents there, or in the Factory UI.
+- Fleet variable `FACTORY_HUB_URI`: the Hub API URL the boxes report to.
+- Releases: every merge to `main` builds a release of the fleet
+  (`.github/workflows/deploy.yml`, with the balenaCloud API key in the
+  repository secret `BALENA_TOKEN`), and the fleet's devices update to it.
+  To release without a merge: Actions → Deploy to balena → Run workflow.
+
+**Per box**, on the machine you flash from (balena CLI logged in with
+`balena login`, and Docker for the preload):
+
+```bash
+export FACTORY_HUB_KEY=...            # the customer's Hub key pair; asked
+export FACTORY_HUB_PRIVATE_KEY=...    # for when not set
+scripts/provision-box.sh --name "Acme - shop 1" --device-type raspberrypi4-64
+balena local flash box-<uuid>.img     # or balenaEtcher
+```
+
+The script:
+
+1. registers a new device in the fleet and names it,
+2. sets `FACTORY_HUB_KEY`, `FACTORY_HUB_PRIVATE_KEY` and `FACTORY_NAME` on it,
+3. downloads balenaOS (cached per device type and version), configures the
+   image as that device, and preloads the current release, so the box does
+   not download it on site.
+
+Options: `--wifi SSID` (password from `$WIFI_KEY` or asked) instead of
+Ethernet, `--os-version`, `--fleet`, `--no-preload`, and `--uuid` to finish
+a run that failed after registering. See `scripts/provision-box.sh --help`.
+Each image belongs to one device: make a new one for every box.
+
+A user key pair places the Factory in the owner's default project; a
+project key pair places it in that project.
+
+**Ship it.** On site the box needs a DHCP address on the camera network and
+outbound internet access: balenaCloud, Hub (HTTPS) and the MQTT broker
+(TCP 1883). Within a few minutes of power-on it shows up on the Factories
+page in Hub under its name. Add Agents there, or in the Factory UI.
 
 > Hub needs hub-api v1.11.122 or later, with the Factories feature switched
 > on (`FEATURE_FACTORIES_ENABLED`), to accept Factory heartbeats and show the
