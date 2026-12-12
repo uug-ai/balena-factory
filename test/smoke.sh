@@ -1,9 +1,14 @@
 #!/bin/bash
 
-# Starts the k3s image the way balena does (privileged, host network) and
-# checks that k3s installs Factory from the generated manifest: the Factory
-# pod becomes ready, answers on port 80 through ServiceLB, and seeds the
-# Agents' global configuration with the Hub account from the variables.
+# Starts the k3s image the way balena does (privileged, host network, named
+# volumes) and checks that k3s installs Factory from the generated manifest:
+#
+# 1. A first boot without Hub keys, as a box has before balena delivers its
+#    device variables: Factory runs and answers on port 80 (ServiceLB), and
+#    the Agents' global configuration has no Hub account.
+# 2. The keys arrive: balena recreates the container with them on the same
+#    volumes. Factory restarts and fills the Agents' Hub account in, and the
+#    login password is the one from the first boot.
 #
 # Usage: test/smoke.sh <image>
 
@@ -16,6 +21,8 @@ k() {
     docker exec "$name" kubectl "$@"
 }
 
+volumes=(k3s-data:/var/lib/rancher/k3s k3s-node:/etc/rancher/node k3s-kubelet:/var/lib/kubelet k3s-cni:/var/lib/cni k3s-log:/var/log)
+
 cleanup() {
     status=$?
     if [ "$status" -ne 0 ]; then
@@ -27,19 +34,35 @@ cleanup() {
         k -n factory logs deploy/factory --tail=80 || true
     fi
     docker rm -f "$name" >/dev/null 2>&1 || true
+    for volume in "${volumes[@]}"; do
+        docker volume rm -f "smoke-${volume%%:*}" >/dev/null 2>&1 || true
+    done
     exit "$status"
 }
 trap cleanup EXIT
 
-docker run -d --name "$name" \
-    --privileged --network host \
-    --tmpfs /run --tmpfs /var/run \
-    -e BALENA_DEVICE_UUID=0123456789abcdef0123456789abcdef \
-    -e BALENA_DEVICE_NAME_AT_INIT=smoke \
-    -e FACTORY_HUB_URI=https://hub.invalid \
-    -e FACTORY_HUB_KEY=ci-key \
-    -e FACTORY_HUB_PRIVATE_KEY=ci-private-key \
-    "$image" >/dev/null
+start() { # extra docker run arguments
+    local mounts=()
+    for volume in "${volumes[@]}"; do
+        mounts+=(-v "smoke-$volume")
+    done
+    docker run -d --name "$name" \
+        --privileged --network host \
+        --tmpfs /run --tmpfs /var/run \
+        "${mounts[@]}" \
+        -e BALENA_DEVICE_UUID=0123456789abcdef0123456789abcdef \
+        -e BALENA_DEVICE_NAME_AT_INIT=smoke \
+        -e FACTORY_HUB_URI=https://hub.invalid \
+        "$@" "$image" >/dev/null
+}
+
+# The Agents' global configuration (its source JSON), or nothing yet.
+global_config() {
+    k -n factory get secret agent-global-config-secret -o 'jsonpath={.data._source\.json}' 2>/dev/null | base64 -d
+}
+
+echo "== First boot, no Hub keys yet"
+start
 
 echo "Waiting for the Factory Deployment"
 for _ in $(seq 1 60); do
@@ -56,16 +79,31 @@ for _ in $(seq 1 30); do
 done
 curl -fsS "http://${address}/healthz" >/dev/null
 
-echo "Agents' global configuration seeded with the Hub account"
+echo "Agents' global configuration without a Hub account"
 for _ in $(seq 1 30); do
-    k -n factory get secret agent-global-config-secret >/dev/null 2>&1 && break
+    [ -n "$(global_config)" ] && break
     sleep 2
 done
-k -n factory get secret agent-global-config-secret -o 'jsonpath={.data._source\.json}' |
-    base64 -d | jq -e '.hub_uri == "https://hub.invalid" and .hub_key == "ci-key"' >/dev/null
+global_config | jq -e '(.hub_key // "") == ""' >/dev/null
 
-echo "Login password generated and kept"
 docker exec "$name" test -s /var/lib/rancher/k3s/balena-factory/login-password
+password=$(docker exec "$name" cat /var/lib/rancher/k3s/balena-factory/login-password)
+
+echo "== The Hub keys arrive: the container is recreated with them"
+docker rm -f "$name" >/dev/null
+start -e FACTORY_HUB_KEY=ci-key -e FACTORY_HUB_PRIVATE_KEY=ci-private-key
+
+echo "Factory fills in the Agents' Hub account"
+for _ in $(seq 1 90); do
+    global_config | jq -e '.hub_key == "ci-key"' >/dev/null 2>&1 && break
+    sleep 5
+done
+global_config | jq -e '.hub_uri == "https://hub.invalid" and .hub_key == "ci-key" and .hub_private_key == "ci-private-key"' >/dev/null
+k -n factory rollout status deployment/factory --timeout=120s
+curl -fsS "http://${address}/healthz" >/dev/null
+
+echo "Login password kept"
+[ "$(docker exec "$name" cat /var/lib/rancher/k3s/balena-factory/login-password)" = "$password" ]
 
 echo "smoke ok"
 

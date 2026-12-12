@@ -9,8 +9,6 @@
 
 set -eu
 
-here=$(dirname "$0")
-
 warn() {
     echo "balena-factory: $*" >&2
 }
@@ -18,7 +16,7 @@ warn() {
 # --- Settings ----------------------------------------------------------------
 
 namespace=factory
-factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.10.0}
+factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.11.0}
 agent_image=${FACTORY_AGENT_IMAGE:-kerberos/agent:v3.16.1}
 agent_memory=${FACTORY_AGENT_MEMORY_LIMIT:-256Mi}
 # What the scheduler reserves per Agent. Without it Kubernetes reserves the
@@ -43,8 +41,10 @@ elif [ -z "${FACTORY_HUB_URI:-}" ] || [ -z "${FACTORY_HUB_KEY:-}" ] || [ -z "${F
     warn "set all of FACTORY_HUB_URI, FACTORY_HUB_KEY and FACTORY_HUB_PRIVATE_KEY to connect Factory to Hub"
 fi
 
-# The Agents' Hub account, written into the first global Agent configuration.
-# By default the Factory's own.
+# The Agents' Hub account, by default the Factory's own. Factory writes it
+# into its Agents' global configuration at every start while that has no Hub
+# key pair (FACTORY_AGENTS_HUB_*, Factory v2.11.0+), so keys that arrive after
+# the first boot still reach the Agents, and keys changed later in Hub stay.
 agents_hub_uri=${AGENTS_HUB_URI:-${FACTORY_HUB_URI:-}}
 agents_hub_key=${AGENTS_HUB_KEY:-${FACTORY_HUB_KEY:-}}
 agents_hub_private_key=${AGENTS_HUB_PRIVATE_KEY:-${FACTORY_HUB_PRIVATE_KEY:-}}
@@ -61,32 +61,12 @@ b64() {
     printf '%s' "$1" | base64 -w 0
 }
 
-json_string() {
-    printf '"%s"' "$(clean "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-}
-
 # Prints "  NAME: <base64>" for a non-empty value. An empty one is left out,
 # so Factory sees the variable as unset.
 data_line() {
     value=$(clean "$2")
     [ -n "$value" ] || return 0
     printf '  %s: %s\n' "$1" "$(b64 "$value")"
-}
-
-# The image's global.json with the Agents' Hub account after "type".
-global_json() {
-    while IFS= read -r line || [ -n "$line" ]; do
-        printf '%s\n' "$line"
-        case "$line" in
-        *'"type": "global",'*)
-            if [ -n "$agents_hub_key" ]; then
-                printf '\t"hub_uri": %s,\n' "$(json_string "$agents_hub_uri")"
-                printf '\t"hub_key": %s,\n' "$(json_string "$agents_hub_key")"
-                printf '\t"hub_private_key": %s,\n' "$(json_string "$agents_hub_private_key")"
-            fi
-            ;;
-        esac
-    done <"$here/global.json"
 }
 
 # --- Secrets -----------------------------------------------------------------
@@ -103,16 +83,14 @@ env_data=$(
     data_line FACTORY_MQTT_URI "${FACTORY_MQTT_URI:-tcp://mqtt.kerberos.io:1883}"
     data_line FACTORY_MQTT_USERNAME "${FACTORY_MQTT_USERNAME:-}"
     data_line FACTORY_MQTT_PASSWORD "${FACTORY_MQTT_PASSWORD:-}"
-)
-
-seed_data=$(
-    printf '  global.json: %s\n' "$(global_json | base64 -w 0)"
-    printf '  template.json: %s\n' "$(base64 -w 0 <"$here/template.json")"
+    data_line FACTORY_AGENTS_HUB_URI "$agents_hub_uri"
+    data_line FACTORY_AGENTS_HUB_KEY "$agents_hub_key"
+    data_line FACTORY_AGENTS_HUB_PRIVATE_KEY "$agents_hub_private_key"
 )
 
 # Restarts the Factory pod when a variable changes: envFrom is read only when
 # a container starts.
-checksum=$(printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$env_data" "$seed_data" "$factory_image" "$agent_image" "$agent_memory" "$agent_memory_request" | sha256sum | cut -d' ' -f1)
+checksum=$(printf '%s\n%s\n%s\n%s\n%s\n' "$env_data" "$factory_image" "$agent_image" "$agent_memory" "$agent_memory_request" | sha256sum | cut -d' ' -f1)
 
 # --- Manifest ----------------------------------------------------------------
 
@@ -178,18 +156,6 @@ type: Opaque
 data:
 ${env_data}
 ---
-# First global Agent configuration and Add Agent template. Factory copies
-# them only while it has no stored configuration (the agent-global-config
-# Secrets), so later changes to the device variables do not reach it.
-apiVersion: v1
-kind: Secret
-metadata:
-  name: factory-seed
-  namespace: ${namespace}
-type: Opaque
-data:
-${seed_data}
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -237,8 +203,6 @@ spec:
               value: secret
             - name: FACTORY_ENGINE
               value: kubernetes
-            - name: FACTORY_CONFIG_SEED_DIR
-              value: /etc/balena-factory/seed
             - name: KERBEROS_AGENT_IMAGE
               value: ${agent_image}
             - name: KERBEROS_AGENT_MEMORY_LIMIT
@@ -274,19 +238,12 @@ spec:
               mountPath: /home/factory/config
             - name: tmp
               mountPath: /tmp
-            - name: seed
-              mountPath: /etc/balena-factory/seed
-              readOnly: true
       volumes:
         # Local copies only: the stored configuration lives in Secrets.
         - name: config
           emptyDir: {}
         - name: tmp
           emptyDir: {}
-        - name: seed
-          secret:
-            secretName: factory-seed
-            defaultMode: 0440
 ---
 # The Factory UI on port 80 of every node (k3s ServiceLB), and so on the
 # balena public device URL.
