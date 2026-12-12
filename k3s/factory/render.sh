@@ -21,6 +21,10 @@ namespace=factory
 factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.8.0}
 agent_image=${FACTORY_AGENT_IMAGE:-kerberos/agent:v3.16.1}
 agent_memory=${FACTORY_AGENT_MEMORY_LIMIT:-256Mi}
+# What the scheduler reserves per Agent. Without it Kubernetes reserves the
+# whole limit, and a 1 GB board fits only a few Agents. Factory releases
+# before KERBEROS_AGENT_MEMORY_REQUEST (uug-ai/factory#57) ignore it.
+agent_memory_request=${FACTORY_AGENT_MEMORY_REQUEST:-32Mi}
 
 # The Factory's identity in Hub: the balena device UUID unless set. It labels
 # the Agents this Factory manages, so it must never change on a device.
@@ -108,7 +112,7 @@ seed_data=$(
 
 # Restarts the Factory pod when a variable changes: envFrom is read only when
 # a container starts.
-checksum=$(printf '%s\n%s\n%s\n%s\n' "$env_data" "$seed_data" "$factory_image" "$agent_image" | sha256sum | cut -d' ' -f1)
+checksum=$(printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$env_data" "$seed_data" "$factory_image" "$agent_image" "$agent_memory" "$agent_memory_request" | sha256sum | cut -d' ' -f1)
 
 # --- Manifest ----------------------------------------------------------------
 
@@ -239,10 +243,12 @@ spec:
               value: ${agent_image}
             - name: KERBEROS_AGENT_MEMORY_LIMIT
               value: ${agent_memory}
+            - name: KERBEROS_AGENT_MEMORY_REQUEST
+              value: ${agent_memory_request}
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 32Mi
             limits:
               memory: 256Mi
           securityContext:
