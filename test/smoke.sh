@@ -68,3 +68,13 @@ echo "Login password generated and kept"
 docker exec "$name" test -s /var/lib/rancher/k3s/balena-factory/login-password
 
 echo "smoke ok"
+
+# How much memory k3s and its pods take, for sizing boxes. Not a check.
+sleep 30
+echo "--- memory: biggest processes (RSS MiB)"
+ps -eo rss=,comm= --sort=-rss | head -12 | awk '{ printf "%6d  %s\n", $1 / 1024, $2 }'
+echo "--- memory: k3s container (k3s, containerd and all pods)"
+docker stats --no-stream --format '{{.MemUsage}}' "$name"
+echo "--- memory: what the pods reserve on the node"
+k describe node | sed -n '/Allocated resources/,/Events/p'
+k get pods -A --no-headers -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,REQ:.spec.containers[*].resources.requests.memory,LIM:.spec.containers[*].resources.limits.memory'
