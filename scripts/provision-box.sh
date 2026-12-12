@@ -2,9 +2,11 @@
 
 # Makes a ready-to-flash image for one box. It registers the device in the
 # fleet, sets its Hub keys as device variables, and writes a balenaOS image
-# configured as that device with the current release preloaded. On first boot
-# the box already has its keys: Factory and its Agents connect to the right
-# Hub account without anything to set afterwards.
+# configured as that device with the current release preloaded. Once the box
+# is online, balena gives it its keys: Factory and its Agents connect to the
+# right Hub account without anything to set afterwards. (Device variables are
+# not in the image; Factory fills in its Agents' Hub account on the start
+# that has them.)
 #
 # Needs the balena CLI (logged in with `balena login`) and Docker (for the
 # preload). Run it on the machine you flash from.
@@ -166,5 +168,5 @@ Ready: $output
 
 Flash it with 'balena local flash $output' or balenaEtcher. The device is in
 the balena dashboard already (offline until first boot), with its Hub keys.
-After first boot it shows up on Hub's Factories page as "$name".
+Once it is online it shows up on Hub's Factories page as "$name".
 EOF

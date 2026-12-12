@@ -1,9 +1,10 @@
 # balena-factory
 
 A balena fleet that turns a small computer into a Factory box. The box runs
-[k3s](https://docs.k3s.io/), and k3s installs Factory. On first boot Factory
-connects to the Hub account in the fleet's variables. You flash the box, ship
-it, and the customer plugs it into their camera network. It then appears on
+[k3s](https://docs.k3s.io/), and k3s installs Factory. Once the box is
+online, Factory connects to the Hub account in its device variables. You make
+the box's image with `scripts/provision-box.sh`, flash it, ship it, and the
+customer plugs it into their camera network. It then appears on
 the Factories page in Hub, where you add Agents for the cameras.
 
 Based on [balena-io-experimental/balena-k3s](https://github.com/balena-io-experimental/balena-k3s)
@@ -34,12 +35,16 @@ balenaOS
 
 ## Ship a box
 
-Every box is made with `scripts/provision-box.sh`, not with "Add device" in
-the balena dashboard. The script registers the device first and sets its
-Hub keys as device variables, so the box has them on its very first boot.
-That matters: Factory fills in its Agents' Hub settings from the keys it
-finds on its first start, and a box added in the dashboard boots without
-them.
+Make every box with `scripts/provision-box.sh` rather than "Add device" in
+the balena dashboard. One command per box registers the device, sets its Hub
+keys and name as device variables, and writes an image with the release
+preloaded, so the box needs no download on site and connects to its Hub
+account by itself.
+
+A box added in the dashboard ends up the same, just with more manual steps:
+once you set its Hub keys as device variables, Factory connects and fills in
+its Agents' Hub account on the restart that follows (see "The Agents' Hub
+account"). The keys are optional either way.
 
 **Once, for the fleet** (`uug_ai/factory`):
 
