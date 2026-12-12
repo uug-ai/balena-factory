@@ -56,6 +56,18 @@ start() { # extra docker run arguments
         "$@" "$image" >/dev/null
 }
 
+# Factory answers on port 80 (ServiceLB). ServiceLB needs a few seconds
+# after k3s starts, also after a restart.
+on_port_80() {
+    local address
+    address=$(hostname -I | awk '{ print $1 }')
+    for _ in $(seq 1 60); do
+        curl -fsS "http://${address}/healthz" >/dev/null 2>&1 && return 0
+        sleep 2
+    done
+    curl -fsS "http://${address}/healthz" >/dev/null
+}
+
 # The Agents' global configuration (its source JSON), or nothing yet.
 global_config() {
     k -n factory get secret agent-global-config-secret -o 'jsonpath={.data._source\.json}' 2>/dev/null | base64 -d
@@ -72,12 +84,7 @@ done
 k -n factory rollout status deployment/factory --timeout=300s
 
 echo "Factory on port 80"
-address=$(hostname -I | awk '{ print $1 }')
-for _ in $(seq 1 30); do
-    curl -fsS "http://${address}/healthz" >/dev/null && break
-    sleep 2
-done
-curl -fsS "http://${address}/healthz" >/dev/null
+on_port_80
 
 echo "Agents' global configuration without a Hub account"
 for _ in $(seq 1 30); do
@@ -100,7 +107,7 @@ for _ in $(seq 1 90); do
 done
 global_config | jq -e '.hub_uri == "https://hub.invalid" and .hub_key == "ci-key" and .hub_private_key == "ci-private-key"' >/dev/null
 k -n factory rollout status deployment/factory --timeout=120s
-curl -fsS "http://${address}/healthz" >/dev/null
+on_port_80
 
 echo "Login password kept"
 [ "$(docker exec "$name" cat /var/lib/rancher/k3s/balena-factory/login-password)" = "$password" ]
