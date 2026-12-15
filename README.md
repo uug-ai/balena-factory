@@ -46,13 +46,15 @@ once you set its Hub keys as device variables, Factory connects and fills in
 its Agents' Hub account on the restart that follows (see "The Agents' Hub
 account"). The keys are optional either way.
 
-**Once, for the fleet** (`uug_ai/factory`):
+**Once, for each fleet** (`uug_ai/factory`, and `uug_ai/raspberry-pi-4` for
+Raspberry Pi 4 boxes):
 
 - Fleet variable `FACTORY_HUB_URI`: the Hub API URL the boxes report to.
-- Releases: every merge to `main` builds a release of the fleet
-  (`.github/workflows/deploy.yml`, with the balenaCloud API key in the
-  repository secret `BALENA_TOKEN`), and the fleet's devices update to it.
+- Releases: every merge to `main` builds a release of every fleet listed in
+  `.github/workflows/deploy.yml` (with the balenaCloud API key in the
+  repository secret `BALENA_TOKEN`), and the fleets' devices update to it.
   To release without a merge: Actions → Deploy to balena → Run workflow.
+  To add a fleet, add it to the workflow's `fleet` list.
 
 **Per box**, on the machine you flash from (balena CLI logged in with
 `balena login`, and Docker for the preload):
@@ -60,7 +62,8 @@ account"). The keys are optional either way.
 ```bash
 export FACTORY_HUB_KEY=...            # the customer's Hub key pair; asked
 export FACTORY_HUB_PRIVATE_KEY=...    # for when not set
-scripts/provision-box.sh --name "Acme - shop 1" --device-type raspberrypi4-64
+scripts/provision-box.sh --name "Acme - shop 1" --device-type raspberrypi4-64 \
+  --fleet uug_ai/raspberry-pi-4
 balena local flash box-<uuid>.img     # or balenaEtcher
 ```
 
