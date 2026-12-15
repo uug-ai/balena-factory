@@ -46,8 +46,8 @@ once you set its Hub keys as device variables, Factory connects and fills in
 its Agents' Hub account on the restart that follows (see "The Agents' Hub
 account"). The keys are optional either way.
 
-**Once, for each fleet** (`uug_ai/factory`, and `uug_ai/raspberry-pi-4` for
-Raspberry Pi 4 boxes):
+**Once, for each fleet** (`uug_ai/factory`, `uug_ai/raspberry-pi-4` for
+Raspberry Pi 4 boxes and `uug_ai/raspberry-pi-3` for Raspberry Pi 3 boxes):
 
 - Fleet variable `FACTORY_HUB_URI`: the Hub API URL the boxes report to.
 - Releases: every merge to `main` builds a release of every fleet listed in
@@ -192,8 +192,10 @@ The box stays the only server. If it goes down, so does the cluster.
   Factory finds cameras with its background range scan instead (Cameras
   page): it probes the node's network, which on a box is the camera LAN.
   Cameras can also be added by their RTSP address.
-- **Device types:** Generic x86-64, Generic AArch64 and Raspberry Pi 4
-  (64-bit). The Factory and Agent images are amd64 and arm64 only.
+- **Device types:** Generic x86-64, Generic AArch64, Raspberry Pi 4 and
+  Raspberry Pi 3 (both 64-bit). The Factory and Agent images are amd64 and
+  arm64 only. A Pi 3 has 1 GB of memory, of which k3s itself takes about
+  half, so it runs only a few Agents.
 
 ## Development
 

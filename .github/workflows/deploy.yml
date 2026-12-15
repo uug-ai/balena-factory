@@ -23,6 +23,7 @@ jobs:
         fleet:
           - uug_ai/factory
           - uug_ai/raspberry-pi-4
+          - uug_ai/raspberry-pi-3
     # One release at a time per fleet, in merge order.
     concurrency:
       group: balena-deploy-${{ matrix.fleet }}
