@@ -9,4 +9,5 @@ data:
     - genericx86-64-ext
     - generic-aarch64
     - raspberrypi4-64
+    - raspberrypi3-64
 version: 0.1.0
