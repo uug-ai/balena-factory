@@ -16,7 +16,7 @@ warn() {
 # --- Settings ----------------------------------------------------------------
 
 namespace=factory
-factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.11.0}
+factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.12.0}
 agent_image=${FACTORY_AGENT_IMAGE:-kerberos/agent:v3.16.1}
 agent_memory=${FACTORY_AGENT_MEMORY_LIMIT:-256Mi}
 # What the scheduler reserves per Agent. Without it Kubernetes reserves the

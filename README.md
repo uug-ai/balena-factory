@@ -106,7 +106,7 @@ variable wins).
 | `AGENTS_HUB_URI`, `AGENTS_HUB_KEY`, `AGENTS_HUB_PRIVATE_KEY` | the `FACTORY_HUB_*` values | Hub account the Agents report to, filled in while they have none (Factory v2.11.0+), see below. |
 | `FACTORY_LOGIN_PASSWORD` | random per device | Password of the Factory UI. |
 | `FACTORY_LOGIN_USERNAME` | `root` | User name of the Factory UI. |
-| `FACTORY_IMAGE` | `ghcr.io/uug-ai/factory:v2.11.0` | Factory image. |
+| `FACTORY_IMAGE` | `ghcr.io/uug-ai/factory:v2.12.0` | Factory image. |
 | `FACTORY_AGENT_IMAGE` | `kerberos/agent:v3.16.1` | Image for new Agents. |
 | `FACTORY_AGENT_MEMORY_LIMIT` | `256Mi` | Memory limit of each new Agent. |
 | `FACTORY_AGENT_MEMORY_REQUEST` | `32Mi` | Memory reserved for each new Agent on the node. Without it Kubernetes reserves the whole limit, and a 1 GB board fits only a few Agents. Needs Factory v2.10.0 or later. |
