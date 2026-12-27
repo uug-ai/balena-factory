@@ -1,0 +1,35 @@
+name: Fleet totals
+
+# Read-only: counts the boxes per fleet. The repository is public, so it
+# prints totals only, never a device's name, UUID, address or variables.
+
+on:
+  push:
+    branches: [claude/fleet-totals]
+
+permissions: {}
+
+jobs:
+  totals:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Count
+        env:
+          BALENA_TOKEN: ${{ secrets.BALENA_TOKEN }}
+        run: |
+          set -euo pipefail
+          for fleet in factory raspberry-pi-4 raspberry-pi-3; do
+            status=$(curl -sS -G -o fleet.json -w '%{http_code}' \
+              -H "Authorization: Bearer $BALENA_TOKEN" \
+              https://api.balena-cloud.com/v7/application \
+              --data-urlencode "\$filter=slug eq 'uug_ai/$fleet'" \
+              --data-urlencode "\$select=id" \
+              --data-urlencode "\$expand=should_be_running__release(\$select=commit),application_environment_variable(\$select=name;\$filter=name eq 'FACTORY_IMAGE'),owns__device(\$select=is_online,api_heartbeat_state,last_connectivity_event;\$expand=is_running__release(\$select=commit),is_pinned_on__release(\$select=commit),device_environment_variable(\$select=name;\$filter=name eq 'FACTORY_IMAGE'))")
+            if [ "$status" != 200 ]; then echo "$fleet: balena answered $status"; continue; fi
+            jq -r --arg fleet "$fleet" '
+              .d[0] as $a | ($a.should_be_running__release[0].commit // "none") as $new
+              | ($a.owns__device) as $all | ($all | map(select(.is_online))) as $on
+              | def new: map(select(.is_running__release[0].commit == $new)) | length;
+              "\($fleet): release \($new[0:7]), boxes \($all|length), online \($on|length), online on this release \($on|new), offline on this release \(($all|new) - ($on|new)), pinned \($all|map(select(.is_pinned_on__release|length>0))|length), online but no heartbeat \($on|map(select(.api_heartbeat_state!="online"))|length), own FACTORY_IMAGE \($all|map(select(.device_environment_variable|length>0))|length), fleet FACTORY_IMAGE \($a.application_environment_variable|length), seen in the last 7 days \($all|map(select(.is_online or ((.last_connectivity_event // "1970") > (now-604800|todate))))|length)"
+            ' fleet.json
+          done
