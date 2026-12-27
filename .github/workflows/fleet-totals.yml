@@ -19,12 +19,14 @@ jobs:
         run: |
           set -euo pipefail
           for fleet in factory raspberry-pi-4 raspberry-pi-3; do
-            status=$(curl -sS -G -o fleet.json -w '%{http_code}' \
+            # jq encodes a space as %20; curl's own "+" is a 400 at balena.
+            query=$(jq -rn --arg fleet "$fleet" '
+              {"$filter": "slug eq \u0027uug_ai/\($fleet)\u0027", "$select": "id",
+               "$expand": "should_be_running__release($select=commit),application_environment_variable($select=name;$filter=name eq \u0027FACTORY_IMAGE\u0027),owns__device($select=is_online,api_heartbeat_state,last_connectivity_event;$expand=is_running__release($select=commit),is_pinned_on__release($select=commit),device_environment_variable($select=name;$filter=name eq \u0027FACTORY_IMAGE\u0027))"}
+              | to_entries | map("\(.key)=\(.value|@uri)") | join("&")')
+            status=$(curl -sS -o fleet.json -w '%{http_code}' \
               -H "Authorization: Bearer $BALENA_TOKEN" \
-              https://api.balena-cloud.com/v7/application \
-              --data-urlencode "\$filter=slug eq 'uug_ai/$fleet'" \
-              --data-urlencode "\$select=id" \
-              --data-urlencode "\$expand=should_be_running__release(\$select=commit),application_environment_variable(\$select=name;\$filter=name eq 'FACTORY_IMAGE'),owns__device(\$select=is_online,api_heartbeat_state,last_connectivity_event;\$expand=is_running__release(\$select=commit),is_pinned_on__release(\$select=commit),device_environment_variable(\$select=name;\$filter=name eq 'FACTORY_IMAGE'))")
+              "https://api.balena-cloud.com/v7/application?$query")
             if [ "$status" != 200 ]; then echo "$fleet: balena answered $status"; continue; fi
             jq -r --arg fleet "$fleet" '
               .d[0] as $a | ($a.should_be_running__release[0].commit // "none") as $new
