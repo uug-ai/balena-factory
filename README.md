@@ -116,7 +116,7 @@ variable wins).
 | `K3S_ROLE` | `server` | `agent` on extra devices that join a box, see below. |
 | `K3S_URL`, `K3S_TOKEN` | | For extra devices, see below. |
 | `EXTRA_K3S_ARGS` | | Extra `k3s` arguments, such as `--disable=metrics-server`: a little more free memory, but the Factory UI no longer shows CPU and memory. |
-| `GOGC` | `25` below 2 GB of memory | How often k3s cleans up its memory: lower takes less memory and more CPU. |
+| `GOGC` | `25` on a 1 GB board | How often k3s cleans up its memory: lower takes less memory and more CPU. |
 
 ### The Agents' Hub account
 

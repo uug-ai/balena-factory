@@ -66,13 +66,14 @@ if [ "$K3S_ROLE" = server ]; then
     server_args="--disable=traefik --disable=local-storage --disable-helm-controller --disable-network-policy"
 fi
 
-# k3s on a board with 1 GB, such as a Raspberry Pi 3: clean up memory more often
+# k3s on a board with 1 GB, such as a Raspberry Pi 3 (a 2 GB board reports a
+# little less than 2048 MB): clean up memory more often
 # than Go does by default (100), for a little more CPU. This keeps about 100 MB
 # free. A memory limit (GOMEMLIMIT) is no option: once k3s needs more than the
 # limit, the clean-up takes all CPU cores.
 # https://pkg.go.dev/runtime#hdr-Environment_Variables
 memory_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
-if [ -z "${GOGC:-}" ] && [ "$memory_mb" -lt 2048 ]; then
+if [ -z "${GOGC:-}" ] && [ "$memory_mb" -lt 1500 ]; then
     export GOGC=25
     echo "k3s runs with GOGC=$GOGC on ${memory_mb} MB of memory"
 fi
