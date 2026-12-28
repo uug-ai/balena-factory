@@ -115,7 +115,8 @@ variable wins).
 | `FACTORY_AGENT_MEMORY_REQUEST` | `32Mi` | Memory reserved for each new Agent on the node. Without it Kubernetes reserves the whole limit, and a 1 GB board fits only a few Agents. Needs Factory v2.10.0 or later. |
 | `K3S_ROLE` | `server` | `agent` on extra devices that join a box, see below. |
 | `K3S_URL`, `K3S_TOKEN` | | For extra devices, see below. |
-| `EXTRA_K3S_ARGS` | | Extra `k3s` arguments. |
+| `EXTRA_K3S_ARGS` | | Extra `k3s` arguments, such as `--disable=metrics-server`: a little more free memory, but the Factory UI no longer shows CPU and memory. |
+| `GOGC` | `25` below 2 GB of memory | How often k3s cleans up its memory: lower takes less memory and more CPU. |
 
 ### The Agents' Hub account
 
@@ -195,7 +196,8 @@ The box stays the only server. If it goes down, so does the cluster.
 - **Device types:** Generic x86-64, Generic AArch64, Raspberry Pi 4 and
   Raspberry Pi 3 (both 64-bit). The Factory and Agent images are amd64 and
   arm64 only. A Pi 3 has 1 GB of memory, of which k3s itself takes about
-  half, so it runs only a few Agents.
+  half, so it runs only a few Agents. On such a board k3s cleans up its
+  memory more often (`GOGC`).
 
 ## Development
 

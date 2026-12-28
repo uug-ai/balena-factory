@@ -229,14 +229,21 @@ spec:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
+          # A small board can be slow to answer, for example while it downloads
+          # an image. With the default of 3 times 1 second Kubernetes would
+          # restart a working Factory, and wait up to 5 minutes to do so.
           readinessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 10
+            periodSeconds: 20
+            failureThreshold: 6
           volumeMounts:
             - name: config
               mountPath: /home/factory/config

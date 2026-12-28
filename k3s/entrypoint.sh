@@ -66,6 +66,17 @@ if [ "$K3S_ROLE" = server ]; then
     server_args="--disable=traefik --disable=local-storage --disable-helm-controller --disable-network-policy"
 fi
 
+# k3s on a board with 1 GB, such as a Raspberry Pi 3: clean up memory more often
+# than Go does by default (100), for a little more CPU. This keeps about 100 MB
+# free. A memory limit (GOMEMLIMIT) is no option: once k3s needs more than the
+# limit, the clean-up takes all CPU cores.
+# https://pkg.go.dev/runtime#hdr-Environment_Variables
+memory_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+if [ -z "${GOGC:-}" ] && [ "$memory_mb" -lt 2048 ]; then
+    export GOGC=25
+    echo "k3s runs with GOGC=$GOGC on ${memory_mb} MB of memory"
+fi
+
 # balenaOS runs cgroup v1. Kubernetes 1.35+ kubelets refuse cgroup v1 by default.
 # https://kubernetes.io/docs/concepts/architecture/cgroups/
 # shellcheck disable=SC2086
