@@ -16,7 +16,7 @@ warn() {
 # --- Settings ----------------------------------------------------------------
 
 namespace=factory
-factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.13.10}
+factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.13.11}
 agent_image=${FACTORY_AGENT_IMAGE:-kerberos/agent:v3.16.1}
 agent_memory=${FACTORY_AGENT_MEMORY_LIMIT:-256Mi}
 # What the scheduler reserves per Agent. Without it Kubernetes reserves the
@@ -229,14 +229,21 @@ spec:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
+          # A small board can be slow to answer, for example while it downloads
+          # an image. With the default of 3 times 1 second Kubernetes would
+          # restart a working Factory, and wait up to 5 minutes to do so.
           readinessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 10
+            periodSeconds: 20
+            failureThreshold: 6
           volumeMounts:
             - name: config
               mountPath: /home/factory/config
