@@ -16,7 +16,7 @@ warn() {
 # --- Settings ----------------------------------------------------------------
 
 namespace=factory
-factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.13.11}
+factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.13.12}
 agent_image=${FACTORY_AGENT_IMAGE:-kerberos/agent:v3.16.1}
 agent_memory=${FACTORY_AGENT_MEMORY_LIMIT:-256Mi}
 # What the scheduler reserves per Agent. Without it Kubernetes reserves the
@@ -57,6 +57,12 @@ clean() {
     printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
+# A PEM key on one line, with a literal \n between its lines, which Factory
+# reads as well as a key on several lines.
+one_line() {
+    printf '%s\n' "$1" | tr -d '\r' | sed 's/$/\\n/' | tr -d '\n' | sed 's/\(\\n\)*$//'
+}
+
 b64() {
     printf '%s' "$1" | base64 -w 0
 }
@@ -86,6 +92,11 @@ env_data=$(
     data_line FACTORY_AGENTS_HUB_URI "$agents_hub_uri"
     data_line FACTORY_AGENTS_HUB_KEY "$agents_hub_key"
     data_line FACTORY_AGENTS_HUB_PRIVATE_KEY "$agents_hub_private_key"
+    data_line FACTORY_AGENTS_ENCRYPTION "${FACTORY_AGENTS_ENCRYPTION:-}"
+    data_line FACTORY_AGENTS_ENCRYPTION_RECORDINGS "${FACTORY_AGENTS_ENCRYPTION_RECORDINGS:-}"
+    data_line FACTORY_AGENTS_ENCRYPTION_FINGERPRINT "${FACTORY_AGENTS_ENCRYPTION_FINGERPRINT:-}"
+    data_line FACTORY_AGENTS_ENCRYPTION_PRIVATE_KEY "$(one_line "${FACTORY_AGENTS_ENCRYPTION_PRIVATE_KEY:-}")"
+    data_line FACTORY_AGENTS_ENCRYPTION_SYMMETRIC_KEY "${FACTORY_AGENTS_ENCRYPTION_SYMMETRIC_KEY:-}"
 )
 
 # Restarts the Factory pod when a variable changes: envFrom is read only when

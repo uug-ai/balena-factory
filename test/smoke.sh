@@ -98,14 +98,17 @@ password=$(docker exec "$name" cat /var/lib/rancher/k3s/balena-factory/login-pas
 
 echo "== The Hub keys arrive: the container is recreated with them"
 docker rm -f "$name" >/dev/null
-start -e FACTORY_HUB_KEY=ci-key -e FACTORY_HUB_PRIVATE_KEY=ci-private-key
+encryption_key=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null)
+start -e FACTORY_HUB_KEY=ci-key -e FACTORY_HUB_PRIVATE_KEY=ci-private-key \
+    -e FACTORY_AGENTS_ENCRYPTION_PRIVATE_KEY="$encryption_key" -e FACTORY_AGENTS_ENCRYPTION_SYMMETRIC_KEY=ci-symmetric
 
-echo "Factory fills in the Agents' Hub account"
+echo "Factory fills in the Agents' Hub account and encryption keys"
 for _ in $(seq 1 90); do
-    global_config | jq -e '.hub_key == "ci-key"' >/dev/null 2>&1 && break
+    global_config | jq -e '.hub_key == "ci-key" and .encryption.symmetric_key == "ci-symmetric"' >/dev/null 2>&1 && break
     sleep 5
 done
 global_config | jq -e '.hub_uri == "https://hub.invalid" and .hub_key == "ci-key" and .hub_private_key == "ci-private-key"' >/dev/null
+global_config | jq -e --arg key "$encryption_key" '.encryption | .enabled == "true" and .private_key == $key and .symmetric_key == "ci-symmetric"' >/dev/null
 k -n factory rollout status deployment/factory --timeout=120s
 on_port_80
 
