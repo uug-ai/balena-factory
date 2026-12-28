@@ -20,6 +20,8 @@ env -i PATH="$PATH" \
     FACTORY_HUB_URI=https://hub.invalid \
     FACTORY_HUB_KEY=ci-key \
     FACTORY_HUB_PRIVATE_KEY='ci/private+key\"=' \
+    FACTORY_AGENTS_ENCRYPTION_PRIVATE_KEY="$(printf '%s\r\n' '-----BEGIN CI-----' 'a+b/c=' '-----END CI-----')" \
+    FACTORY_AGENTS_ENCRYPTION_SYMMETRIC_KEY=ci-symmetric \
     sh "$root/k3s/factory/render.sh" >"$out/hub.yaml"
 
 kubeconform -strict -summary "$out/standalone.yaml" "$out/hub.yaml"
@@ -33,6 +35,18 @@ value() { # file name
 [ "$(value "$out/hub.yaml" FACTORY_AGENTS_HUB_KEY)" = "ci-key" ]
 [ "$(value "$out/hub.yaml" FACTORY_AGENTS_HUB_PRIVATE_KEY)" = 'ci/private+key\"=' ]
 [ -z "$(value "$out/standalone.yaml" FACTORY_AGENTS_HUB_KEY)" ]
+# The encryption keys: a private key on several lines, or already on one, gets
+# to Factory on one line with \n in between. Without them there are none.
+pem='-----BEGIN CI-----\na+b/c=\n-----END CI-----'
+[ "$(value "$out/hub.yaml" FACTORY_AGENTS_ENCRYPTION_PRIVATE_KEY)" = "$pem" ]
+[ "$(value "$out/hub.yaml" FACTORY_AGENTS_ENCRYPTION_SYMMETRIC_KEY)" = "ci-symmetric" ]
+env -i PATH="$PATH" FACTORY_LOGIN_PASSWORD=ci FACTORY_AGENTS_ENCRYPTION_PRIVATE_KEY="$pem" \
+    sh "$root/k3s/factory/render.sh" >"$out/one-line.yaml"
+[ "$(value "$out/one-line.yaml" FACTORY_AGENTS_ENCRYPTION_PRIVATE_KEY)" = "$pem" ]
+if grep -q FACTORY_AGENTS_ENCRYPTION "$out/standalone.yaml"; then
+    echo "the manifest has encryption variables without keys" >&2
+    exit 1
+fi
 if grep -q 'factory-seed\|FACTORY_CONFIG_SEED_DIR' "$out/hub.yaml"; then
     echo "the manifest still seeds the global configuration" >&2
     exit 1
