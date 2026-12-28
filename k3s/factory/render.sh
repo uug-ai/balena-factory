@@ -16,7 +16,7 @@ warn() {
 # --- Settings ----------------------------------------------------------------
 
 namespace=factory
-factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.13.9}
+factory_image=${FACTORY_IMAGE:-ghcr.io/uug-ai/factory:v2.13.10}
 agent_image=${FACTORY_AGENT_IMAGE:-kerberos/agent:v3.16.1}
 agent_memory=${FACTORY_AGENT_MEMORY_LIMIT:-256Mi}
 # What the scheduler reserves per Agent. Without it Kubernetes reserves the
@@ -109,7 +109,7 @@ metadata:
   namespace: ${namespace}
 ---
 # Factory manages Agent Deployments, Services, ConfigMaps and Secrets, reads
-# nodes and metrics, and opens logs and shells in Agent pods.
+# nodes, events and metrics, and opens logs and shells in Agent pods.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -126,6 +126,10 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "create", "update", "patch", "delete"]
+  # Tells why an Agent's upgrade waits or fails.
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list"]
   - apiGroups: ["metrics.k8s.io"]
     resources: ["nodes", "pods"]
     verbs: ["get", "list"]
