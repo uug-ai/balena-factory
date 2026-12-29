@@ -51,4 +51,9 @@ if grep -q 'factory-seed\|FACTORY_CONFIG_SEED_DIR' "$out/hub.yaml"; then
     echo "the manifest still seeds the global configuration" >&2
     exit 1
 fi
+# The Agents' update strategy reaches Factory, and is left out when not set.
+env -i PATH="$PATH" FACTORY_LOGIN_PASSWORD=ci FACTORY_AGENT_UPDATE_STRATEGY=Recreate \
+    sh "$root/k3s/factory/render.sh" >"$out/recreate.yaml"
+[ "$(value "$out/recreate.yaml" KERBEROS_AGENT_UPDATE_STRATEGY)" = "Recreate" ]
+[ -z "$(value "$out/standalone.yaml" KERBEROS_AGENT_UPDATE_STRATEGY)" ]
 echo "render ok"

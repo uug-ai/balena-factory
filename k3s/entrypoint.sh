@@ -31,6 +31,8 @@ agent)
     ;;
 esac
 
+memory_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+
 server_args=""
 if [ "$K3S_ROLE" = server ]; then
     state=/var/lib/rancher/k3s/balena-factory
@@ -47,6 +49,12 @@ if [ "$K3S_ROLE" = server ]; then
         fi
         FACTORY_LOGIN_PASSWORD=$(cat "$state/login-password")
         export FACTORY_LOGIN_PASSWORD
+    fi
+
+    # A 1 GB board has no memory to run an Agent twice during an update: stop
+    # the old one first.
+    if [ -z "${FACTORY_AGENT_UPDATE_STRATEGY:-}" ] && [ "$memory_mb" -lt 1500 ]; then
+        export FACTORY_AGENT_UPDATE_STRATEGY=Recreate
     fi
 
     # Write the manifest under another name first: k3s only applies *.yaml,
@@ -72,7 +80,6 @@ fi
 # free. A memory limit (GOMEMLIMIT) is no option: once k3s needs more than the
 # limit, the clean-up takes all CPU cores.
 # https://pkg.go.dev/runtime#hdr-Environment_Variables
-memory_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
 if [ -z "${GOGC:-}" ] && [ "$memory_mb" -lt 1500 ]; then
     export GOGC=25
     echo "k3s runs with GOGC=$GOGC on ${memory_mb} MB of memory"
