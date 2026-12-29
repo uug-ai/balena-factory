@@ -113,7 +113,7 @@ variable wins).
 | `FACTORY_LOGIN_PASSWORD` | random per device | Password of the Factory UI. |
 | `FACTORY_LOGIN_USERNAME` | `root` | User name of the Factory UI. |
 | `FACTORY_IMAGE` | `ghcr.io/uug-ai/factory:v2.13.15` | Factory image. |
-| `FACTORY_AGENT_IMAGE` | `kerberos/agent:v3.16.1` | Image for new Agents. |
+| `FACTORY_AGENT_IMAGE` | `kerberos/agent:v3.17.3` | Image for new Agents. |
 | `FACTORY_AGENT_MEMORY_LIMIT` | `256Mi` | Memory limit of each new Agent. |
 | `FACTORY_AGENT_MEMORY_REQUEST` | `32Mi` | Memory reserved for each new Agent on the node. Without it Kubernetes reserves the whole limit, and a 1 GB board fits only a few Agents. Needs Factory v2.10.0 or later. |
 | `FACTORY_AGENT_UPDATE_STRATEGY` | `Recreate` on a 1 GB board | `Recreate`: stop an Agent before its new version starts, so its camera is not recorded in between (the download of the new image included). `RollingUpdate`: run both for a while, which takes twice the memory. |
