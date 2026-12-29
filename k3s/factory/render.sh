@@ -23,6 +23,11 @@ agent_memory=${FACTORY_AGENT_MEMORY_LIMIT:-256Mi}
 # whole limit, and a 1 GB board fits only a few Agents. Factory releases
 # before KERBEROS_AGENT_MEMORY_REQUEST (uug-ai/factory#57) ignore it.
 agent_memory_request=${FACTORY_AGENT_MEMORY_REQUEST:-32Mi}
+# How an Agent is replaced on an update. RollingUpdate runs the old and the new
+# one side by side, which a 1 GB board has no memory for; entrypoint.sh sets
+# Recreate there. Empty: Factory's own default. Factory releases before
+# KERBEROS_AGENT_UPDATE_STRATEGY (uug-ai/factory#84) ignore it.
+agent_update_strategy=${FACTORY_AGENT_UPDATE_STRATEGY:-}
 
 # The Factory's identity in Hub: the balena device UUID unless set. It labels
 # the Agents this Factory manages, so it must never change on a device.
@@ -80,6 +85,7 @@ data_line() {
 env_data=$(
     data_line KERBEROS_LOGIN_USERNAME "${FACTORY_LOGIN_USERNAME:-root}"
     data_line KERBEROS_LOGIN_PASSWORD "$FACTORY_LOGIN_PASSWORD"
+    data_line KERBEROS_AGENT_UPDATE_STRATEGY "$agent_update_strategy"
     data_line FACTORY_KEY "$factory_key"
     data_line FACTORY_NAME "$factory_name"
     data_line FACTORY_HUB_URI "${FACTORY_HUB_URI:-}"
