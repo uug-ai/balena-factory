@@ -26,7 +26,7 @@ agent_memory_request=${FACTORY_AGENT_MEMORY_REQUEST:-32Mi}
 # How an Agent is replaced on an update. RollingUpdate runs the old and the new
 # one side by side, which a 1 GB board has no memory for; entrypoint.sh sets
 # Recreate there. Empty: Factory's own default. Factory releases before
-# v2.13.16 ignore it.
+# v2.13.15 ignore it.
 agent_update_strategy=${FACTORY_AGENT_UPDATE_STRATEGY:-}
 
 # The Factory's identity in Hub: the balena device UUID unless set. It labels
