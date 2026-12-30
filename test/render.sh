@@ -56,4 +56,9 @@ env -i PATH="$PATH" FACTORY_LOGIN_PASSWORD=ci FACTORY_AGENT_UPDATE_STRATEGY=Recr
     sh "$root/k3s/factory/render.sh" >"$out/recreate.yaml"
 [ "$(value "$out/recreate.yaml" KERBEROS_AGENT_UPDATE_STRATEGY)" = "Recreate" ]
 [ -z "$(value "$out/standalone.yaml" KERBEROS_AGENT_UPDATE_STRATEGY)" ]
+# So does the memory for recordings.
+env -i PATH="$PATH" FACTORY_LOGIN_PASSWORD=ci FACTORY_AGENT_RECORDINGS_MEMORY=64Mi \
+    sh "$root/k3s/factory/render.sh" >"$out/recordings-memory.yaml"
+[ "$(value "$out/recordings-memory.yaml" KERBEROS_AGENT_RECORDINGS_MEMORY)" = "64Mi" ]
+[ -z "$(value "$out/standalone.yaml" KERBEROS_AGENT_RECORDINGS_MEMORY)" ]
 echo "render ok"

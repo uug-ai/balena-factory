@@ -28,6 +28,9 @@ agent_memory_request=${FACTORY_AGENT_MEMORY_REQUEST:-32Mi}
 # Recreate there. Empty: Factory's own default. Factory releases before
 # v2.13.15 ignore it.
 agent_update_strategy=${FACTORY_AGENT_UPDATE_STRATEGY:-}
+# Memory in which each Agent keeps its recordings until they are uploaded, such
+# as 64Mi. Empty: on the disk. Factory releases without this setting ignore it.
+agent_recordings_memory=${FACTORY_AGENT_RECORDINGS_MEMORY:-}
 
 # The Factory's identity in Hub: the balena device UUID unless set. It labels
 # the Agents this Factory manages, so it must never change on a device.
@@ -86,6 +89,7 @@ env_data=$(
     data_line KERBEROS_LOGIN_USERNAME "${FACTORY_LOGIN_USERNAME:-root}"
     data_line KERBEROS_LOGIN_PASSWORD "$FACTORY_LOGIN_PASSWORD"
     data_line KERBEROS_AGENT_UPDATE_STRATEGY "$agent_update_strategy"
+    data_line KERBEROS_AGENT_RECORDINGS_MEMORY "$agent_recordings_memory"
     data_line FACTORY_KEY "$factory_key"
     data_line FACTORY_NAME "$factory_name"
     data_line FACTORY_HUB_URI "${FACTORY_HUB_URI:-}"

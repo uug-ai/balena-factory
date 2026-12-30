@@ -117,6 +117,7 @@ variable wins).
 | `FACTORY_AGENT_MEMORY_LIMIT` | `256Mi` | Memory limit of each new Agent. |
 | `FACTORY_AGENT_MEMORY_REQUEST` | `32Mi` | Memory reserved for each new Agent on the node. Without it Kubernetes reserves the whole limit, and a 1 GB board fits only a few Agents. Needs Factory v2.10.0 or later. |
 | `FACTORY_AGENT_UPDATE_STRATEGY` | `Recreate` on a 1 GB board | `Recreate`: stop an Agent before its new version starts, so its camera is not recorded in between (the download of the new image included). `RollingUpdate`: run both for a while, which takes twice the memory. |
+| `FACTORY_AGENT_RECORDINGS_MEMORY` | | Keep each Agent's recordings in this much memory until they are uploaded, such as `64Mi`, instead of on the SD card. When uploads stop for longer, the oldest recordings are lost. An Agent switches when you save its settings in Factory, so you can try one camera first. At most half of `FACTORY_AGENT_MEMORY_LIMIT`. |
 | `K3S_ROLE` | `server` | `agent` on extra devices that join a box, see below. |
 | `K3S_URL`, `K3S_TOKEN` | | For extra devices, see below. |
 | `EXTRA_K3S_ARGS` | | Extra `k3s` arguments, such as `--disable=metrics-server`: a little more free memory, but the Factory UI no longer shows CPU and memory. |
